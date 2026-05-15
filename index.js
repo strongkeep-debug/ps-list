@@ -80,6 +80,35 @@ const extractExecutablePath = commandLine => {
 	return '';
 };
 
+const extractProcessArguments = (commandLine, executablePath) => {
+	if (!commandLine) {
+		return '';
+	}
+
+	if (executablePath) {
+		const quotedExecutablePath = `"${executablePath}"`;
+		if (commandLine.startsWith(quotedExecutablePath)) {
+			return commandLine.slice(quotedExecutablePath.length).trim();
+		}
+
+		if (commandLine.startsWith(executablePath)) {
+			return commandLine.slice(executablePath.length).trim();
+		}
+	}
+
+	if (commandLine.startsWith('"')) {
+		const quotedPathMatch = commandLine.match(/^"[^"]+"\s*(.*)$/);
+		return quotedPathMatch ? quotedPathMatch[1].trim() : '';
+	}
+
+	const firstWhitespaceIndex = commandLine.search(/\s/);
+	if (firstWhitespaceIndex === -1) {
+		return '';
+	}
+
+	return commandLine.slice(firstWhitespaceIndex + 1).trim();
+};
+
 // Resolve executable path - simple approach
 const resolveExecutablePath = (operatingSystemPlatform, processId, commandLine) => {
 	// On Linux, try /proc/{pid}/exe first for accurate path
@@ -127,6 +156,7 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 
 	// Resolve executable path from command line
 	const resolvedExecutablePath = resolveExecutablePath(process.platform, parsedProcessId, command);
+	const processArguments = extractProcessArguments(command, resolvedExecutablePath);
 
 	// Derive process name: prefer basename of path, fallback to command name
 	const derivedProcessName = resolvedExecutablePath ? path.basename(resolvedExecutablePath) : (commandName || '');
@@ -139,6 +169,7 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 		memory: parsedMemoryUsagePercentage,
 		name: derivedProcessName,
 		path: resolvedExecutablePath,
+		args: processArguments,
 		startTime: makeStartTime(startTimeString),
 		cmd: command || '',
 	};
